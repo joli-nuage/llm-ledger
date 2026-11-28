@@ -1,0 +1,4 @@
+timestamp,user,team,app,provider,model,input_tokens,output_tokens,cached_input_tokens
+2026-11-03T10:00:00Z,alice,search,assistant,azure,gpt-x,120000,8000,0
+2026-11-03T11:00:00Z,bob,legal,contracts,aws,model-y,300000,20000,100000
+2026-11-04T09:30:00Z,carol,search,assistant,azure,gpt-x,90000,6000,30000

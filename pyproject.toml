@@ -1,0 +1,29 @@
+[project]
+name = "llm-ledger"
+version = "0.1.0"
+description = "The cost of LLM usage per team, user and application, priced with your own price book."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Imed Bezahaf" }]
+dependencies = []
+
+[project.scripts]
+llm-ledger = "llm_ledger.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.pyright]
+include = ["src"]

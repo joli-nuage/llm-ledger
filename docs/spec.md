@@ -1,0 +1,22 @@
+# LLM Ledger: spec
+
+- **The problem**: once a company opens LLMs to its teams, nobody can say who spent what, on which model, for which application. Provider invoices are per account, not per team.
+- **The user**: the platform or FinOps owner of an enterprise GenAI platform (an LLM gateway in front of Azure OpenAI, Bedrock, Vertex AI, OpenAI or Anthropic) who has to answer the CFO and recharge costs to teams.
+- **The core loop**: every month, feed the gateway's usage records and the company's own price book, get the cost per team, user and application, and send each team its share (showback or chargeback).
+- **The MVP metric**: a monthly report that reconciles with the provider invoices within 2 %, produced in one command.
+- **The stop criterion**: if three platform owners say their gateway already gives them this per team, we stop.
+
+## Acceptance criteria
+1. Given usage records and a price book, when I run `llm-ledger report --by team`, then I get the cost of each team, with input, output and cached tokens priced separately.
+2. Given a model that is missing from the price book, when I run the report, then its records are listed as unpriced, never counted as zero.
+3. Given two prices for the same model with different `valid_from` dates, when records span both dates, then each record is priced with the price in force on its own date.
+4. Money is computed in decimal, never in floating point, and every report states its currency.
+
+## Not now
+- No dashboard, no database, no SaaS: a CLI and files (CSV, JSON Lines).
+- No bundled vendor prices: prices are contractual; the price book is yours.
+- Gateway adapters (LiteLLM, Azure API Management, Bedrock invocation logs) come after the core.
+
+## Open questions
+- Which gateway export to support first?
+- Allocation of shared costs (provisioned throughput, reserved capacity) between teams.
