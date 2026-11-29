@@ -7,3 +7,5 @@
 | 2026-11-28 | Apache-2.0 | friendly to enterprise legal teams, with a patent grant | MIT |
 | 2026-11-29 | LiteLLM first, from its spend logs | the most common open source gateway; its export already carries team, user and tags | Azure API Management and Bedrock logs (next); LiteLLM's own `spend` (contract prices differ from list prices) |
 | 2026-11-29 | Roadmap: OpenTelemetry GenAI input, Bedrock, reconcile, FOCUS output (docs/roadmap.md) | gateways and clouds already attribute their own traffic; the gap is one ledger across them, at contract prices, reconciled with the invoice | a gateway, a proxy, a dashboard |
+| 2026-11-29 | OpenTelemetry GenAI as the second input, before a native Azure format | one adapter covers Azure AI Gateway, API Management, Langfuse and the SDK instrumentations; it follows a standard | one adapter per Azure export |
+| 2026-11-29 | Reconcile against FOCUS exports | the three clouds export their bills in FOCUS | one parser per cloud bill format |

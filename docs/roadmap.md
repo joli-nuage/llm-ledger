@@ -9,14 +9,22 @@ Reviewed on 2026-11-29 against what already exists.
 
 The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLLM for one team, Azure AI Gateway for another, Bedrock direct for a third) gets **one ledger**, priced at **its contract rates**, and **reconciled with the invoice**. It is not a gateway, a proxy, a tracer or a dashboard.
 
+## Done
+- 0.1: the native format and the price book; LiteLLM spend logs.
+- 0.2: OpenTelemetry GenAI input (spans and token usage metrics, OTLP JSON): Azure AI Gateway, API Management, Langfuse and the SDK instrumentations.
+- 0.3: Amazon Bedrock model invocation logs.
+- 0.4: `llm-ledger reconcile`: the ledger against the provider bill (a FOCUS export), month by month, with the gap in percent.
+- 0.5: FOCUS output (`report --focus`).
+
 ## Next
-| Version | What | Why |
-|---|---|---|
-| 0.2 | OpenTelemetry GenAI input (`--format otel`): token metrics or spans with `gen_ai.*` attributes, exported as JSON | one adapter for Azure AI Gateway, API Management, Langfuse and any gateway that follows the GenAI semantic conventions |
-| 0.3 | Amazon Bedrock: model invocation logs, plus the CUR 2.0 line items for IAM principals and inference profiles | the Bedrock-direct traffic that no gateway sees |
-| 0.4 | `llm-ledger reconcile`: the ledger against the provider bill (a FOCUS export, CUR 2.0, the Azure cost export), per provider and month, with the gap in percent | the spec metric: reconcile to within 2 % |
-| 0.5 | FOCUS output: one allocation row per team and month, in FOCUS columns | finance loads it next to the rest of the cloud bill |
-| later | shared and provisioned costs (PTU, provisioned throughput) split between teams; Vertex AI; Kong and Portkey exports, when someone asks | |
+| What | Why |
+|---|---|
+| Tested against real, anonymized exports of each source | the formats above follow the documentation; a field renamed upstream must fail loudly, not cost zero |
+| Native bill formats beside FOCUS: AWS CUR 2.0 (IAM principals, inference profiles) and the Azure cost export | for the companies that do not export FOCUS yet; FOCUS first, because the three clouds export it |
+| A cache-write price in the price book | Anthropic and Bedrock bill cache writes above the input rate |
+| Shared and provisioned costs (PTU, provisioned throughput) split between teams | they appear on the bill, not in the request logs |
+| Vertex AI request logs; Kong and Portkey exports | when someone asks |
+| A PyPI release | `pip install llm-ledger` |
 
 ## Not now
 A hosted version, a database, a dashboard, a proxy, bundled list prices.

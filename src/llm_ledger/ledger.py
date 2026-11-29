@@ -47,6 +47,7 @@ class Usage:
     input_tokens: int  # all input tokens, cached ones included
     output_tokens: int
     cached_input_tokens: int = 0
+    requests: int = 1  # an aggregated record (an OpenTelemetry metric point) may stand for several requests, or none
 
     @classmethod
     def from_record(cls, r: dict) -> Usage:
@@ -131,7 +132,7 @@ def aggregate(records: list[Usage], prices: list[Price], by: str = "team", month
                 f"mixed currency in the price book ({report.currency} and {p.currency}): convert it to one currency first"
             )
         line = report.rows.setdefault(getattr(u, by), Line())
-        line.requests += 1
+        line.requests += u.requests
         line.input_tokens += u.input_tokens
         line.output_tokens += u.output_tokens
         line.cached_input_tokens += u.cached_input_tokens

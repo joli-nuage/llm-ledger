@@ -2,7 +2,7 @@
 
 **Who spent what on LLMs, per team, user and application, priced with your own contracts.**
 
-Provider invoices are per account. Your CFO wants the bill per team. LLM Ledger takes the usage records of your LLM gateway and your own price book, and gives each team its share: showback or chargeback, reconciled to the cent.
+Provider invoices are per account. Your CFO wants the bill per team. LLM Ledger takes the usage records of your LLM gateways (LiteLLM, OpenTelemetry from Azure AI Gateway or API Management, Amazon Bedrock logs) and your own price book, and gives each team its share: showback or chargeback, reconciled to the cent.
 
 ```console
 $ llm-ledger report --usage usage.csv --prices prices.csv --by team --month 2026-11
@@ -57,6 +57,51 @@ $ llm-ledger report --format litellm --usage spend_logs.json --prices prices.csv
 - Daily summaries (the default of `/spend/logs`) carry no per-request tokens and are rejected.
 - LiteLLM's own `spend` is ignored: every record is priced with your price book.
 
+## From OpenTelemetry: Azure AI Gateway, API Management, Langfuse
+
+Any gateway or SDK instrumentation that follows the OpenTelemetry GenAI semantic conventions. Export the spans, or the `gen_ai.client.token.usage` metric, as OTLP JSON (the collector's file exporter works as is), then:
+
+```
+$ llm-ledger report --format otel --usage otel.jsonl --prices prices.csv --by team
+```
+
+- `provider`: `gen_ai.provider.name` (or the older `gen_ai.system`); `model`: `gen_ai.request.model`, else `gen_ai.response.model`.
+- Tokens: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`.
+- `team`: the `team.id`, `team` or `cost_center` attribute; `user`: `user.id` or `enduser.id`; `app`: `app`, else the resource's `service.name`. Add them in your gateway policy or as resource attributes.
+- Spans: a span with the same `gen_ai.response.id` as another counts once (a gateway span and the SDK span of one call). Without that id, export the spans of one layer only.
+- Metrics: delta points add up, dated by the start of their interval; cumulative points (the OTLP default) count once per series across the whole file, at their latest value. Export one month at a time, or use delta temporality. Metrics carry no cached tokens: all input is priced at the input rate.
+- A file holds spans or metrics, not both: they describe the same calls.
+
+## From Amazon Bedrock: model invocation logs
+
+For the traffic that calls Bedrock without a gateway. Turn on model invocation logging, then give the ledger the records: JSON or JSON Lines, a CloudWatch Logs export (each record as a JSON string in `message`), or the gzipped S3 files.
+
+```
+$ llm-ledger report --format bedrock --usage invocations.jsonl --prices prices.csv --by team
+```
+
+- `team`, `user`, `app`: the `requestMetadata` the caller sets (`team`, `user`, `app`); else the IAM role and the session name of `identity.arn`.
+- `provider` is `bedrock`; `model` is the `modelId`. An inference profile ARN keeps its last segment (`eu.anthropic.claude-x`, or the id of an application inference profile): write that id in your price book.
+- Cache reads and writes are added to the input; reads are priced at the cached rate, writes at the input rate.
+
+## Reconcile with the bill
+
+The metric that matters: does the ledger match what you pay? Export the provider bill in FOCUS (Azure Cost Management, AWS Data Exports and Google Cloud billing all can), then:
+
+```
+$ llm-ledger reconcile --usage usage.csv --prices prices.csv --bill focus.csv --service openai --month 2026-11
+month         ledger EUR        bill EUR         gap
+2026-11          2024.00         2054.80     -1.50 %  ok
+```
+
+- `--service` keeps the bill lines whose `ServiceName` contains it; taxes, credits and adjustments (`ChargeCategory`) are left out.
+- `--cost-column EffectiveCost` compares with amortized commitments instead of `BilledCost`.
+- Beyond `--tolerance` (2 % by default) the command exits with 1: the price book is wrong, or some traffic bypasses the gateway.
+
+## Hand it to finance: FOCUS
+
+`report --focus allocation.csv` writes one row per month, team (or user, or app), provider and model, in FOCUS columns (`ChargePeriodStart`, `BilledCost` and `EffectiveCost`, `BillingCurrency`, `ConsumedQuantity` in tokens, input and output together, `Tags`), plus `x_AllocationKey`, `x_AllocationValue` and `x_Requests`. Finance loads it next to the rest of the cloud bill.
+
 ## Price book
 
 | field | meaning |
@@ -71,7 +116,7 @@ The files in `examples/` use made-up prices: replace them with your contract's.
 
 ## Roadmap
 
-LiteLLM is done. Next: OpenTelemetry GenAI input (Azure AI Gateway, API Management, Langfuse), Amazon Bedrock, reconciliation against the provider bill, FOCUS output. See [docs/roadmap.md](docs/roadmap.md) and [docs/spec.md](docs/spec.md).
+See [docs/roadmap.md](docs/roadmap.md) and [docs/spec.md](docs/spec.md).
 
 ## License
 
