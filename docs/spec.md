@@ -11,12 +11,13 @@
 2. Given a model that is missing from the price book, when I run the report, then its records are listed as unpriced, never counted as zero.
 3. Given two prices for the same model with different `valid_from` dates, when records span both dates, then each record is priced with the price in force on its own date.
 4. Money is computed in decimal, never in floating point, and every report states its currency.
+5. Given a LiteLLM spend logs export, when I run the report with `--format litellm`, then I get the same report as from the equivalent native records, cache hits excluded.
 
 ## Not now
 - No dashboard, no database, no SaaS: a CLI and files (CSV, JSON Lines).
 - No bundled vendor prices: prices are contractual; the price book is yours.
-- Gateway adapters (LiteLLM, Azure API Management, Bedrock invocation logs) come after the core.
+- Gateway adapters beyond LiteLLM (Azure API Management, Bedrock invocation logs) come next.
 
 ## Open questions
-- Which gateway export to support first?
+- Provider-side cached input tokens from LiteLLM: not read yet; check whether recent exports carry them in the usage object of the metadata.
 - Allocation of shared costs (provisioned throughput, reserved capacity) between teams.

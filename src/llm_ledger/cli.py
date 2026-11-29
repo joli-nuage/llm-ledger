@@ -1,4 +1,4 @@
-"""llm-ledger report --usage usage.csv --prices prices.csv --by team [--month 2026-11] [--csv out.csv]"""
+"""llm-ledger report --usage usage.csv --prices prices.csv --by team [--format native|litellm] [--month 2026-11] [--csv out.csv]"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from .adapters import load_litellm
 from .ledger import GROUPS, aggregate, load_prices, load_usage
 
 
@@ -20,6 +21,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     r = sub.add_parser("report", help="cost per team, user, app, model or provider")
     r.add_argument("--usage", required=True, type=Path, help="usage records (CSV or JSON Lines)")
+    r.add_argument(
+        "--format",
+        default="native",
+        choices=["native", "litellm"],
+        help="native records, or a LiteLLM spend logs export (JSON or JSON Lines)",
+    )
     r.add_argument("--prices", required=True, type=Path, help="your price book (CSV or JSON Lines)")
     r.add_argument("--by", default="team", choices=GROUPS)
     r.add_argument("--month", help="only this month, YYYY-MM")
@@ -27,7 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     try:
-        report = aggregate(load_usage(a.usage), load_prices(a.prices), by=a.by, month=a.month)
+        usage = load_litellm(a.usage) if a.format == "litellm" else load_usage(a.usage)
+        report = aggregate(usage, load_prices(a.prices), by=a.by, month=a.month)
     except (ValueError, KeyError, OSError) as e:
         print(f"llm-ledger: {e}", file=sys.stderr)
         return 2
