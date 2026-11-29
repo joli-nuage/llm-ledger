@@ -12,11 +12,13 @@
 3. Given two prices for the same model with different `valid_from` dates, when records span both dates, then each record is priced with the price in force on its own date.
 4. Money is computed in decimal, never in floating point, and every report states its currency.
 5. Given a LiteLLM spend logs export, when I run the report with `--format litellm`, then I get the same report as from the equivalent native records, cache hits excluded.
+6. Given an OpenTelemetry export (GenAI spans or token usage metrics) or Bedrock model invocation logs, when I run the report with `--format otel` or `--format bedrock`, then every model call is priced once, with its team, user and app.
+7. Given the ledger and the provider bill as a FOCUS export, when I run `llm-ledger reconcile`, then I get the gap per month in percent, and exit code 1 beyond the tolerance.
+8. Given `report --focus`, then finance gets one allocation row per month, team, provider and model, in FOCUS columns.
 
 ## Not now
 - No dashboard, no database, no SaaS: a CLI and files (CSV, JSON Lines).
 - No bundled vendor prices: prices are contractual; the price book is yours.
-- Gateway adapters beyond LiteLLM (Azure API Management, Bedrock invocation logs) come next.
 
 ## Open questions
 - Provider-side cached input tokens from LiteLLM: not read yet; check whether recent exports carry them in the usage object of the metadata.
