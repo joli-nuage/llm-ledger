@@ -41,6 +41,22 @@ One line per request, CSV or JSON Lines:
 | `cached_input_tokens` | the cached part of the input (optional) |
 | `output_tokens` | output tokens |
 
+## From your gateway: LiteLLM
+
+Export the per-request LiteLLM spend logs (`/spend/logs/v2`, `/spend/logs?summarize=false`, or the `LiteLLM_SpendLogs` table as JSON Lines), then:
+
+```
+$ llm-ledger report --format litellm --usage spend_logs.json --prices prices.csv --by team
+```
+
+- `team`: the key's team alias, else its team id, else `unassigned`.
+- `app`: the first request tag, else `unknown`. Tag your requests to get a per-application view.
+- `provider` and `model`: `custom_llm_provider`, else the prefix of `model` (`azure/gpt-x` gives `azure` and `gpt-x`).
+- Responses served from LiteLLM's own cache (`cache_hit`) cost nothing at the provider: they are skipped.
+- Provider-side cached input tokens are not read yet: they count as 0.
+- Daily summaries (the default of `/spend/logs`) carry no per-request tokens and are rejected.
+- LiteLLM's own `spend` is ignored: every record is priced with your price book.
+
 ## Price book
 
 | field | meaning |
@@ -55,7 +71,7 @@ The files in `examples/` use made-up prices: replace them with your contract's.
 
 ## Roadmap
 
-- Adapters for gateway exports (LiteLLM, Azure API Management, Amazon Bedrock invocation logs).
+- More gateway adapters: Azure API Management, Amazon Bedrock invocation logs (LiteLLM is done).
 - Allocation of shared costs such as provisioned throughput.
 - Reconciliation against provider invoices.
 
