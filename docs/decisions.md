@@ -9,3 +9,4 @@
 | 2026-11-29 | Roadmap: OpenTelemetry GenAI input, Bedrock, reconcile, FOCUS output (docs/roadmap.md) | gateways and clouds already attribute their own traffic; the gap is one ledger across them, at contract prices, reconciled with the invoice | a gateway, a proxy, a dashboard |
 | 2026-11-29 | OpenTelemetry GenAI as the second input, before a native Azure format | one adapter covers Azure AI Gateway, API Management, Langfuse and the SDK instrumentations; it follows a standard | one adapter per Azure export |
 | 2026-11-29 | Reconcile against FOCUS exports | the three clouds export their bills in FOCUS | one parser per cloud bill format |
+| 2026-11-29 | Shared costs split in proportion to each group's cost | the simplest rule finance accepts, and the one the bill already reflects | per token (models differ in price), equal shares |

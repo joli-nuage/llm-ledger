@@ -4,7 +4,7 @@ Plain records, CloudWatch Logs events (the record as a JSON string in `message`)
 The traffic that calls Bedrock directly, without a gateway. Team and app come from the request metadata the caller
 sets (`requestMetadata.team`, `requestMetadata.app`); without it, the team is the IAM role of the caller and the user
 its session name. Bedrock reports cache reads and writes apart from `inputTokenCount`: the ledger adds them to the
-input, and prices cache reads at the cached rate. Cache writes are priced at the input rate.
+input, and prices them at the cached and cache-write rates of the price book.
 """
 
 from __future__ import annotations
@@ -68,6 +68,7 @@ def from_bedrock(r: dict[str, Any]) -> Usage:
         input_tokens=fresh + cache_read + cache_write,
         output_tokens=whole(o.get("outputTokenCount"), "outputTokenCount", where),
         cached_input_tokens=cache_read,
+        cache_write_input_tokens=cache_write,
     )
 
 

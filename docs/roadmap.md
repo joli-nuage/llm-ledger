@@ -15,14 +15,14 @@ The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLL
 - 0.3: Amazon Bedrock model invocation logs.
 - 0.4: `llm-ledger reconcile`: the ledger against the provider bill (a FOCUS export), month by month, with the gap in percent.
 - 0.5: FOCUS output (`report --focus`).
+- 0.6: a cache-write price in the price book; shared costs (provisioned throughput, fixed fees) split by cost (`report --shared`).
 
 ## Next
 | What | Why |
 |---|---|
 | Tested against real, anonymized exports of each source | the formats above follow the documentation; a field renamed upstream must fail loudly, not cost zero |
 | Native bill formats beside FOCUS: AWS CUR 2.0 (IAM principals, inference profiles) and the Azure cost export | for the companies that do not export FOCUS yet; FOCUS first, because the three clouds export it |
-| A cache-write price in the price book | Anthropic and Bedrock bill cache writes above the input rate |
-| Shared and provisioned costs (PTU, provisioned throughput) split between teams | they appear on the bill, not in the request logs |
+| Cache writes from OpenTelemetry and LiteLLM | today only native records and Bedrock logs carry them |
 | Vertex AI request logs; Kong and Portkey exports | when someone asks |
 | A PyPI release | `pip install llm-ledger` |
 
