@@ -15,6 +15,8 @@
 6. Given an OpenTelemetry export (GenAI spans or token usage metrics) or Bedrock model invocation logs, when I run the report with `--format otel` or `--format bedrock`, then every model call is priced once, with its team, user and app.
 7. Given the ledger and the provider bill as a FOCUS export, when I run `llm-ledger reconcile`, then I get the gap per month in percent, and exit code 1 beyond the tolerance.
 8. Given `report --focus`, then finance gets one allocation row per month, team, provider and model, in FOCUS columns.
+9. Given shared costs for a month (provisioned throughput, fixed fees), when I run `report --shared`, then each is split between the groups in proportion to their cost that month, on its provider if named, rounded to the cent and adding up to the amount, and a cost no usage can carry is refused; `reconcile --shared` adds them to the ledger.
+10. Given a price for cache writes, cache-written input tokens (native records and Bedrock logs) are priced at it; without it, at the input price.
 
 ## Not now
 - No dashboard, no database, no SaaS: a CLI and files (CSV, JSON Lines).

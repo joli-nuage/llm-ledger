@@ -13,6 +13,7 @@ from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
 
 from .ledger import GROUPS, Price, Usage, cost_of, price_for
+from .shared import Share
 
 COLUMNS = [
     "ChargePeriodStart",
@@ -29,6 +30,7 @@ COLUMNS = [
     "x_AllocationKey",
     "x_AllocationValue",
     "x_Requests",
+    "x_SharedCost",
 ]
 
 
@@ -72,6 +74,33 @@ def focus_rows(records: list[Usage], prices: list[Price], by: str = "team") -> l
                 "x_AllocationKey": by,
                 "x_AllocationValue": value,
                 "x_Requests": str(requests[k]),
+            }
+        )
+    return rows
+
+
+def shared_focus_rows(shares: list[Share], by: str, currency: str) -> list[dict[str, str]]:
+    """One row per shared line and group: its provider (or "shared") and its label (in SkuId and x_SharedCost)."""
+    rows = []
+    for s in shares:
+        value = str(s.amount)
+        rows.append(
+            {
+                "ChargePeriodStart": f"{s.month}-01T00:00:00Z",
+                "ChargePeriodEnd": f"{_next_month(s.month)}-01T00:00:00Z",
+                "BillingCurrency": currency,
+                "BilledCost": value,
+                "EffectiveCost": value,
+                "ConsumedQuantity": "",
+                "ConsumedUnit": "",
+                "ProviderName": s.provider or "shared",
+                "ServiceCategory": "AI and Machine Learning",
+                "SkuId": s.label,
+                "Tags": json.dumps({by: s.group}, ensure_ascii=False),
+                "x_AllocationKey": by,
+                "x_AllocationValue": s.group,
+                "x_Requests": "0",
+                "x_SharedCost": s.label,
             }
         )
     return rows

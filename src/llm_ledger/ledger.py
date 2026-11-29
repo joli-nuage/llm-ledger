@@ -21,10 +21,15 @@ class Price:
     cached_input_per_mtok: Decimal | None
     currency: str
     valid_from: str  # ISO date, inclusive
+    cache_write_per_mtok: Decimal | None = None  # writing to the provider's prompt cache; defaults to the input price
 
     @classmethod
     def from_record(cls, r: dict) -> Price:
-        cached = (r.get("cached_input_per_mtok") or "").strip()
+        def opt(key: str) -> str:
+            v = r.get(key)
+            return "" if v is None else str(v).strip()
+
+        cached, write = opt("cached_input_per_mtok"), opt("cache_write_per_mtok")
         return cls(
             provider=r["provider"].strip(),
             model=r["model"].strip(),
@@ -33,6 +38,7 @@ class Price:
             cached_input_per_mtok=Decimal(cached) if cached else None,
             currency=r["currency"].strip().upper(),
             valid_from=r["valid_from"].strip()[:10],
+            cache_write_per_mtok=Decimal(write) if write else None,
         )
 
 
@@ -44,9 +50,10 @@ class Usage:
     app: str
     provider: str
     model: str
-    input_tokens: int  # all input tokens, cached ones included
+    input_tokens: int  # all input tokens, cached and cache-written ones included
     output_tokens: int
-    cached_input_tokens: int = 0
+    cached_input_tokens: int = 0  # read from the provider's prompt cache
+    cache_write_input_tokens: int = 0  # written to the provider's prompt cache
     requests: int = 1  # an aggregated record (an OpenTelemetry metric point) may stand for several requests, or none
 
     @classmethod
@@ -65,11 +72,12 @@ class Usage:
             input_tokens=n("input_tokens"),
             output_tokens=n("output_tokens"),
             cached_input_tokens=n("cached_input_tokens"),
+            cache_write_input_tokens=n("cache_write_input_tokens"),
         )
-        if min(u.input_tokens, u.output_tokens, u.cached_input_tokens) < 0:
+        if min(u.input_tokens, u.output_tokens, u.cached_input_tokens, u.cache_write_input_tokens) < 0:
             raise ValueError(f"negative token count in record at {u.timestamp}")
-        if u.cached_input_tokens > u.input_tokens:
-            raise ValueError(f"cached_input_tokens exceeds input_tokens in record at {u.timestamp}")
+        if u.cached_input_tokens + u.cache_write_input_tokens > u.input_tokens:
+            raise ValueError(f"cached and cache-written tokens exceed input_tokens in record at {u.timestamp}")
         return u
 
     @property
@@ -83,6 +91,7 @@ class Line:
     input_tokens: int = 0
     output_tokens: int = 0
     cached_input_tokens: int = 0
+    cache_write_input_tokens: int = 0
     cost: Decimal = Decimal(0)
 
 
@@ -106,10 +115,12 @@ def price_for(u: Usage, prices: list[Price]) -> Price | None:
 
 def cost_of(u: Usage, p: Price) -> Decimal:
     cached_rate = p.input_per_mtok if p.cached_input_per_mtok is None else p.cached_input_per_mtok
-    fresh = u.input_tokens - u.cached_input_tokens
+    write_rate = p.input_per_mtok if p.cache_write_per_mtok is None else p.cache_write_per_mtok
+    fresh = u.input_tokens - u.cached_input_tokens - u.cache_write_input_tokens
     return (
         Decimal(fresh) * p.input_per_mtok
         + Decimal(u.cached_input_tokens) * cached_rate
+        + Decimal(u.cache_write_input_tokens) * write_rate
         + Decimal(u.output_tokens) * p.output_per_mtok
     ) / MILLION
 
@@ -136,6 +147,7 @@ def aggregate(records: list[Usage], prices: list[Price], by: str = "team", month
         line.input_tokens += u.input_tokens
         line.output_tokens += u.output_tokens
         line.cached_input_tokens += u.cached_input_tokens
+        line.cache_write_input_tokens += u.cache_write_input_tokens
         line.cost += cost_of(u, p)
     return report
 

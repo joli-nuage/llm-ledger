@@ -19,10 +19,11 @@ from pathlib import Path
 
 from .adapters import load_litellm
 from .bedrock import load_bedrock
-from .focus import COLUMNS, focus_rows
-from .ledger import GROUPS, Usage, aggregate, load_prices, load_usage
+from .focus import COLUMNS, focus_rows, shared_focus_rows
+from .ledger import GROUPS, Price, Usage, aggregate, cost_of, load_prices, load_usage, price_for
 from .otel import load_otel
 from .reconcile import load_bill, reconcile
+from .shared import Share, SharedCost, allocate, check_month, load_shared
 
 LOADERS: dict[str, Callable[[Path], list[Usage]]] = {
     "native": load_usage,
@@ -48,12 +49,38 @@ def _inputs(p: argparse.ArgumentParser) -> None:
     p.add_argument("--prices", required=True, type=Path, help="your price book (CSV or JSON Lines)")
 
 
+def _shares(usage: list[Usage], prices: list[Price], by: str, shared: list[SharedCost], currency: str | None) -> list[Share]:
+    costs: dict[str, dict[str, Decimal]] = {}
+    by_provider: dict[tuple[str, str], dict[str, Decimal]] = {}
+    for u in usage:
+        p = price_for(u, prices)
+        if p is None:
+            continue
+        c, key, month = cost_of(u, p), getattr(u, by), u.day[:7]
+        costs.setdefault(month, {}).setdefault(key, Decimal(0))
+        costs[month][key] += c
+        provider = (month, u.provider.lower())
+        by_provider.setdefault(provider, {}).setdefault(key, Decimal(0))
+        by_provider[provider][key] += c
+    for s in shared:
+        if currency and s.currency != currency:
+            raise ValueError(f"shared cost {s.label!r} is in {s.currency}, the report in {currency}")
+    return allocate(shared, costs, by_provider)
+
+
 def _report(a: argparse.Namespace) -> int:
     usage = LOADERS[a.format](a.usage)
     if a.month:
+        check_month(a.month)
         usage = [u for u in usage if u.day.startswith(a.month)]
     prices = load_prices(a.prices)
     report = aggregate(usage, prices, by=a.by)
+    shared = load_shared(a.shared) if a.shared else []
+    if a.month:
+        shared = [s for s in shared if s.month == a.month]
+    shares = _shares(usage, prices, a.by, shared, report.currency)
+    for sh in shares:
+        report.rows[sh.group].cost += sh.amount
 
     cur = report.currency or ""
     rows = sorted(report.rows.items(), key=lambda kv: kv[1].cost, reverse=True)
@@ -62,6 +89,9 @@ def _report(a: argparse.Namespace) -> int:
     for key, line in rows:
         print(f"{key:<{width}}  {line.requests:>9}  {line.input_tokens:>12}  {line.output_tokens:>12}  {money(line.cost):>14}")
     print(f"{'total':<{width}}  {'':>9}  {'':>12}  {'':>12}  {money(report.total):>14}")
+    if shared:
+        labels = ", ".join(f"{s.label} {s.month} {money(s.amount)} {s.currency}" for s in shared)
+        print(f"\nshared costs included, split by cost: {labels}")
     if report.unpriced:
         models = sorted({f"{u.provider}/{u.model}" for u in report.unpriced})
         print(
@@ -72,17 +102,21 @@ def _report(a: argparse.Namespace) -> int:
     if a.csv:
         with a.csv.open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow([a.by, "requests", "input_tokens", "output_tokens", "cached_input_tokens", "cost", "currency"])
+            w.writerow(
+                [a.by, "requests", "input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens"]
+                + ["cost", "currency"]
+            )
             for key, line in rows:
                 w.writerow(
                     [key, line.requests, line.input_tokens, line.output_tokens, line.cached_input_tokens]
-                    + [money(line.cost), cur]
+                    + [line.cache_write_input_tokens, money(line.cost), cur]
                 )
     if a.focus:
         with a.focus.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=COLUMNS)
             w.writeheader()
             w.writerows(focus_rows(usage, prices, by=a.by))
+            w.writerows(shared_focus_rows(shares, a.by, cur))
     return 1 if report.unpriced else 0
 
 
@@ -90,7 +124,10 @@ def _reconcile(a: argparse.Namespace) -> int:
     if a.tolerance < 0:
         raise ValueError("--tolerance must be zero or more")
     bill = load_bill(a.bill, service=a.service, cost_column=a.cost_column)
-    gaps = reconcile(LOADERS[a.format](a.usage), load_prices(a.prices), bill, month=a.month)
+    if a.month:
+        check_month(a.month)
+    shared = load_shared(a.shared) if a.shared else []
+    gaps = reconcile(LOADERS[a.format](a.usage), load_prices(a.prices), bill, month=a.month, shared=shared)
     tolerance = Decimal(str(a.tolerance)).normalize()
     cur = gaps[0].currency if gaps else ""
     print(f"{'month':<8}  {'ledger ' + cur:>14}  {'bill ' + cur:>14}  {'gap':>10}")
@@ -118,12 +155,18 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--month", help="only this month, YYYY-MM")
     r.add_argument("--csv", type=Path, help="also write the report to this CSV file")
     r.add_argument("--focus", type=Path, help="also write allocation rows in FOCUS columns to this CSV file")
+    r.add_argument(
+        "--shared",
+        type=Path,
+        help="shared costs (provisioned throughput, fixed fees) to split by cost: month,label,amount,currency,provider",
+    )
     c = sub.add_parser("reconcile", help="the ledger against the provider bill (a FOCUS export), month by month")
     _inputs(c)
     c.add_argument("--bill", required=True, type=Path, help="the provider bill as a FOCUS CSV export")
     c.add_argument("--service", help="keep only bill lines whose ServiceName contains this text")
     c.add_argument("--tolerance", type=float, default=2.0, help="the accepted gap, in percent (default 2)")
     c.add_argument("--month", help="only this month, YYYY-MM")
+    c.add_argument("--shared", type=Path, help="shared costs the bill carries but no request does (as for report)")
     c.add_argument(
         "--cost-column",
         default="BilledCost",

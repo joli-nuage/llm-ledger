@@ -37,8 +37,9 @@ One line per request, CSV or JSON Lines:
 | `timestamp` | ISO 8601 |
 | `user`, `team`, `app` | who and what to charge |
 | `provider`, `model` | as written in your price book |
-| `input_tokens` | all input tokens, cached ones included |
-| `cached_input_tokens` | the cached part of the input (optional) |
+| `input_tokens` | all input tokens, cached and cache-written ones included |
+| `cached_input_tokens` | the part of the input read from the provider's prompt cache (optional) |
+| `cache_write_input_tokens` | the part written to it (optional) |
 | `output_tokens` | output tokens |
 
 ## From your gateway: LiteLLM
@@ -82,7 +83,7 @@ $ llm-ledger report --format bedrock --usage invocations.jsonl --prices prices.c
 
 - `team`, `user`, `app`: the `requestMetadata` the caller sets (`team`, `user`, `app`); else the IAM role and the session name of `identity.arn`.
 - `provider` is `bedrock`; `model` is the `modelId`. An inference profile ARN keeps its last segment (`eu.anthropic.claude-x`, or the id of an application inference profile): write that id in your price book.
-- Cache reads and writes are added to the input; reads are priced at the cached rate, writes at the input rate.
+- Cache reads and writes are added to the input, and priced at the cached and cache-write rates of your price book.
 
 ## Reconcile with the bill
 
@@ -102,6 +103,21 @@ month         ledger EUR        bill EUR         gap
 
 `report --focus allocation.csv` writes one row per month, team (or user, or app), provider and model, in FOCUS columns (`ChargePeriodStart`, `BilledCost` and `EffectiveCost`, `BillingCurrency`, `ConsumedQuantity` in tokens, input and output together, `Tags`), plus `x_AllocationKey`, `x_AllocationValue` and `x_Requests`. Finance loads it next to the rest of the cloud bill.
 
+## Shared costs
+
+Provisioned throughput, reserved capacity or a platform's fixed fee are on the bill but on no request. Put them in a file, and the report splits each one between the teams (or users, or apps) in proportion to their cost that month, on one provider if the line names it:
+
+```
+month,label,amount,currency,provider
+2026-11,PTU gpt-x,4000,EUR,azure
+```
+
+```
+$ llm-ledger report --usage usage.csv --prices prices.csv --by team --shared shared.csv
+```
+
+The shares are rounded to the cent and add up to the amount. They are added to each team's cost, to `--csv`, and to `--focus` as rows with their provider and their label (`SkuId`, `x_SharedCost`). Give the same file to `reconcile --shared`: the bill carries these costs too.
+
 ## Price book
 
 | field | meaning |
@@ -109,6 +125,7 @@ month         ledger EUR        bill EUR         gap
 | `provider`, `model` | matched against usage records |
 | `input_per_mtok`, `output_per_mtok` | price per million tokens |
 | `cached_input_per_mtok` | optional; defaults to the input price |
+| `cache_write_per_mtok` | optional, for providers that bill cache writes above the input price; defaults to the input price |
 | `currency` | one currency per report |
 | `valid_from` | the date this price applies from |
 

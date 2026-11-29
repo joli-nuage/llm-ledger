@@ -16,6 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 from .ledger import Price, Usage, cost_of, price_for
+from .shared import SharedCost
 
 HUNDRED = Decimal(100)
 
@@ -68,11 +69,20 @@ def load_bill(path: Path, service: str | None = None, cost_column: str = "Billed
     return out
 
 
-def reconcile(records: list[Usage], prices: list[Price], bill: list[BillLine], month: str | None = None) -> list[Gap]:
-    """Ledger and bill totals per month. Unpriced records raise: a gap computed without them would mislead."""
+def reconcile(
+    records: list[Usage],
+    prices: list[Price],
+    bill: list[BillLine],
+    month: str | None = None,
+    shared: list[SharedCost] | None = None,
+) -> list[Gap]:
+    """Ledger and bill totals per month, shared costs (provisioned throughput, fixed fees) added to the ledger.
+    Unpriced records raise: a gap computed without them would mislead."""
+    shared = shared or []
     if month:
         records = [u for u in records if u.day.startswith(month)]
         bill = [b for b in bill if b.month == month]
+        shared = [s for s in shared if s.month == month]
     ledger: dict[str, Decimal] = defaultdict(Decimal)
     currencies = set()
     unpriced = 0
@@ -85,8 +95,11 @@ def reconcile(records: list[Usage], prices: list[Price], bill: list[BillLine], m
         ledger[u.day[:7]] += cost_of(u, p)
     if unpriced:
         raise ValueError(f"{unpriced} unpriced records: add their models to the price book before reconciling")
+    for s in shared:
+        currencies.add(s.currency)
+        ledger[s.month] += s.amount
     if len(currencies) > 1:
-        raise ValueError(f"mixed currency in the price book ({', '.join(sorted(currencies))})")
+        raise ValueError(f"mixed currency in the price book or the shared costs ({', '.join(sorted(currencies))})")
     billed: dict[str, Decimal] = defaultdict(Decimal)
     for b in bill:
         currencies.add(b.currency)
