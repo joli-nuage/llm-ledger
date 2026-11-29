@@ -6,3 +6,4 @@
 | 2026-11-28 | `decimal.Decimal` for money | invoices must reconcile to the cent | floats |
 | 2026-11-28 | Apache-2.0 | friendly to enterprise legal teams, with a patent grant | MIT |
 | 2026-11-29 | LiteLLM first, from its spend logs | the most common open source gateway; its export already carries team, user and tags | Azure API Management and Bedrock logs (next); LiteLLM's own `spend` (contract prices differ from list prices) |
+| 2026-11-29 | Roadmap: OpenTelemetry GenAI input, Bedrock, reconcile, FOCUS output (docs/roadmap.md) | gateways and clouds already attribute their own traffic; the gap is one ledger across them, at contract prices, reconciled with the invoice | a gateway, a proxy, a dashboard |

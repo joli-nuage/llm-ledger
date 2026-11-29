@@ -14,7 +14,7 @@ if [ -f package.json ]; then
   if a_script build; then etape "build"; npm run -s build; fait=1; fi
 fi
 if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
-  if command -v ruff >/dev/null 2>&1; then etape "formatage et lint (ruff)"; ruff format --check . && ruff check .; fait=1; fi
+  if command -v ruff >/dev/null 2>&1; then etape "formatage (ruff)"; ruff format --check .; etape "lint (ruff)"; ruff check .; fait=1; fi
   if command -v pyright >/dev/null 2>&1; then etape "types (pyright)"; pyright; fait=1; fi
   if command -v pytest >/dev/null 2>&1 && { [ -d tests ] || ls test_*.py >/dev/null 2>&1; }; then etape "tests (pytest)"; pytest -q; fait=1; fi
 fi

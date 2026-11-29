@@ -14,7 +14,7 @@ total                                                    1.46
 
 ## Why another tool?
 
-Observability tools already trace every call. LLM Ledger does one thing: the financial decision.
+Gateways and clouds already attribute their own traffic. LLM Ledger does one thing: one ledger across all of them, at your contract prices, reconciled with the invoice.
 
 - **Your prices, not list prices.** Enterprise prices are negotiated; the price book is a CSV you own, versioned by `valid_from` date.
 - **Nothing silently costs zero.** A model missing from the price book is reported as unpriced, and the command exits with code 1.
@@ -71,11 +71,7 @@ The files in `examples/` use made-up prices: replace them with your contract's.
 
 ## Roadmap
 
-- More gateway adapters: Azure API Management, Amazon Bedrock invocation logs (LiteLLM is done).
-- Allocation of shared costs such as provisioned throughput.
-- Reconciliation against provider invoices.
-
-See [docs/spec.md](docs/spec.md).
+LiteLLM is done. Next: OpenTelemetry GenAI input (Azure AI Gateway, API Management, Langfuse), Amazon Bedrock, reconciliation against the provider bill, FOCUS output. See [docs/roadmap.md](docs/roadmap.md) and [docs/spec.md](docs/spec.md).
 
 ## License
 
