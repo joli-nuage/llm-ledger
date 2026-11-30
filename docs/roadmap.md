@@ -16,6 +16,7 @@ The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLL
 - 0.4: `llm-ledger reconcile`: the ledger against the provider bill (a FOCUS export), month by month, with the gap in percent.
 - 0.5: FOCUS output (`report --focus`).
 - 0.6: a cache-write price in the price book; shared costs (provisioned throughput, fixed fees) split by cost (`report --shared`).
+- 0.7: several sources in one ledger (`--usage FORMAT:PATH`, repeated), and a demo from three gateways to the bill (`examples/demo/`).
 
 ## Next
 | What | Why |

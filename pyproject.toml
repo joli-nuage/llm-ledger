@@ -1,6 +1,6 @@
 [project]
 name = "llm-ledger"
-version = "0.1.0"
+version = "0.7.0"
 description = "The cost of LLM usage per team, user and application, priced with your own price book."
 readme = "README.md"
 license = { text = "Apache-2.0" }

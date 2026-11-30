@@ -22,6 +22,30 @@ Gateways and clouds already attribute their own traffic. LLM Ledger does one thi
 - **Input, cached input and output tokens are priced separately.**
 - **No server.** Standard-library Python, CSV and JSON Lines in, a table or a CSV out.
 
+## One ledger, several gateways
+
+The reason this tool exists: your LLM traffic goes through more than one door. Repeat `--usage`, each source with its format, and get one report, priced at your contract, reconciled with the bill. The files are in [`examples/demo/`](examples/demo/), with made-up data and prices:
+
+```console
+$ llm-ledger report \
+    --usage litellm:examples/demo/litellm-spend-logs.json \
+    --usage otel:examples/demo/azure-ai-gateway-metrics.jsonl \
+    --usage bedrock:examples/demo/bedrock-invocations.jsonl \
+    --prices examples/demo/prices.csv --shared examples/demo/shared.csv
+team      requests     input tok    output tok        cost EUR
+search           3       6000000        900000           96.62
+support          2       2000000        200000           28.18
+risk             2       3400000        200000           10.80
+legal          500      10000000       2000000            2.70
+total                                                   138.30
+
+shared costs included, split by cost: Provisioned throughput gpt-x 2026-11 100.00 EUR
+
+$ llm-ledger reconcile ... --bill examples/demo/focus-bill.csv
+month         ledger EUR        bill EUR         gap
+2026-11           138.30          139.30     -0.72 %  ok
+```
+
 ## Install
 
 ```console

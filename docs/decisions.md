@@ -10,3 +10,4 @@
 | 2026-11-29 | OpenTelemetry GenAI as the second input, before a native Azure format | one adapter covers Azure AI Gateway, API Management, Langfuse and the SDK instrumentations; it follows a standard | one adapter per Azure export |
 | 2026-11-29 | Reconcile against FOCUS exports | the three clouds export their bills in FOCUS | one parser per cloud bill format |
 | 2026-11-29 | Shared costs split in proportion to each group's cost | the simplest rule finance accepts, and the one the bill already reflects | per token (models differ in price), equal shares |
+| 2026-11-30 | `--usage FORMAT:PATH`, repeated, for several sources | one ledger across gateways and clouds is the reason the tool exists; one flag keeps the command readable | one command per source, merged afterwards |

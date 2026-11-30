@@ -1,0 +1,107 @@
+[
+ {
+  "request_id": "demo-1",
+  "startTime": "2026-11-03T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 2000000,
+  "completion_tokens": 300000,
+  "spend": 0,
+  "user": "search-svc",
+  "team_id": "team-search",
+  "metadata": {
+   "user_api_key_team_alias": "search"
+  },
+  "request_tags": [
+   "assistant"
+  ],
+  "cache_hit": "False"
+ },
+ {
+  "request_id": "demo-2",
+  "startTime": "2026-11-10T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 2000000,
+  "completion_tokens": 300000,
+  "spend": 0,
+  "user": "search-svc",
+  "team_id": "team-search",
+  "metadata": {
+   "user_api_key_team_alias": "search"
+  },
+  "request_tags": [
+   "assistant"
+  ],
+  "cache_hit": "False"
+ },
+ {
+  "request_id": "demo-3",
+  "startTime": "2026-11-17T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 2000000,
+  "completion_tokens": 300000,
+  "spend": 0,
+  "user": "search-svc",
+  "team_id": "team-search",
+  "metadata": {
+   "user_api_key_team_alias": "search"
+  },
+  "request_tags": [
+   "summaries"
+  ],
+  "cache_hit": "False"
+ },
+ {
+  "request_id": "demo-4",
+  "startTime": "2026-11-05T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 1000000,
+  "completion_tokens": 100000,
+  "spend": 0,
+  "user": "support-svc",
+  "team_id": "team-support",
+  "metadata": {
+   "user_api_key_team_alias": "support"
+  },
+  "request_tags": [
+   "chatbot"
+  ],
+  "cache_hit": "False"
+ },
+ {
+  "request_id": "demo-5",
+  "startTime": "2026-11-19T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 1000000,
+  "completion_tokens": 100000,
+  "spend": 0,
+  "user": "support-svc",
+  "team_id": "team-support",
+  "metadata": {
+   "user_api_key_team_alias": "support"
+  },
+  "request_tags": [
+   "chatbot"
+  ],
+  "cache_hit": "False"
+ },
+ {
+  "request_id": "demo-6",
+  "startTime": "2026-11-20T09:00:00Z",
+  "model": "azure/gpt-x",
+  "custom_llm_provider": "azure",
+  "prompt_tokens": 2000000,
+  "completion_tokens": 300000,
+  "metadata": {
+   "user_api_key_team_alias": "search"
+  },
+  "request_tags": [
+   "assistant"
+  ],
+  "cache_hit": "True"
+ }
+]
