@@ -1,0 +1,4 @@
+provider,model,input_per_mtok,output_per_mtok,cached_input_per_mtok,cache_write_per_mtok,currency,valid_from
+azure,gpt-x,2.00,8.00,0.50,,EUR,2026-01-01
+azure.ai.openai,gpt-x-mini,0.15,0.60,0.075,,EUR,2026-01-01
+bedrock,eu.anthropic.claude-x,3.00,15.00,0.30,3.75,EUR,2026-01-01

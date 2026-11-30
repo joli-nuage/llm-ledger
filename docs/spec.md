@@ -17,6 +17,7 @@
 8. Given `report --focus`, then finance gets one allocation row per month, team, provider and model, in FOCUS columns.
 9. Given shared costs for a month (provisioned throughput, fixed fees), when I run `report --shared`, then each is split between the groups in proportion to their cost that month, on its provider if named, rounded to the cent and adding up to the amount, and a cost no usage can carry is refused; `reconcile --shared` adds them to the ledger.
 10. Given a price for cache writes, cache-written input tokens (native records and Bedrock logs) are priced at it; without it, at the input price.
+11. Given several sources (`--usage litellm:a.json --usage otel:b.jsonl --usage bedrock:c.jsonl`), when I run the report or the reconciliation, then they make one ledger.
 
 ## Not now
 - No dashboard, no database, no SaaS: a CLI and files (CSV, JSON Lines).

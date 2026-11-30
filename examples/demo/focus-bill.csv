@@ -1,0 +1,4 @@
+ChargePeriodStart,ChargePeriodEnd,BilledCost,BillingCurrency,ServiceName,ChargeCategory
+2026-11-01T00:00:00Z,2026-12-01T00:00:00Z,128.50,EUR,Azure OpenAI,Usage
+2026-11-01T00:00:00Z,2026-12-01T00:00:00Z,10.80,EUR,Amazon Bedrock,Usage
+2026-11-01T00:00:00Z,2026-12-01T00:00:00Z,27.86,EUR,Azure OpenAI,Tax

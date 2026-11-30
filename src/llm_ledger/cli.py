@@ -6,12 +6,15 @@
                       [--tolerance 2]
 
 F: native (default), litellm, otel (OTLP JSON spans or token usage metrics), bedrock (model invocation logs).
+Repeat --usage to put several sources in one ledger, each as F:PATH (litellm:spend.json --usage bedrock:logs.jsonl).
+A file given twice counts twice.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
@@ -33,18 +36,50 @@ LOADERS: dict[str, Callable[[Path], list[Usage]]] = {
 }
 
 
+def parse_source(spec: str, default: str) -> tuple[str, Path]:
+    """`litellm:spend.json` reads spend.json as LiteLLM; a path without a known format prefix uses `--format`."""
+    head, sep, tail = spec.partition(":")
+    if sep and head in LOADERS:
+        if not tail:
+            raise ValueError(f"{spec}: no file after the format")
+        return head, Path(tail)
+    if sep and re.fullmatch(r"[A-Za-z][\w-]+", head):  # a format name, misspelled (C:/ stays a path)
+        raise ValueError(f"{spec}: unknown format {head!r}; choose one of {', '.join(LOADERS)}")
+    return default, Path(spec)
+
+
+def load_sources(specs: list[str], default: str) -> list[Usage]:
+    """One ledger from several sources: each gateway, cloud or file is read with its own format."""
+    records: list[Usage] = []
+    for spec in specs:
+        fmt, path = parse_source(spec, default)
+        try:
+            records.extend(LOADERS[fmt](path))
+        except OSError as e:
+            raise ValueError(f"{spec}: {e.strerror or e}") from None
+        except ValueError as e:
+            raise ValueError(f"{spec}: {e}") from None
+    return records
+
+
 def money(d: Decimal) -> str:
     return str(d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 def _inputs(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--usage", required=True, type=Path, help="usage records or a gateway export")
+    p.add_argument(
+        "--usage",
+        required=True,
+        action="append",
+        help="usage records or a gateway export; repeat it to put several gateways and clouds in one ledger, "
+        "each as FORMAT:PATH (litellm:spend.json, otel:metrics.jsonl, bedrock:invocations.jsonl); a file given twice counts twice",
+    )
     p.add_argument(
         "--format",
         default="native",
         choices=list(LOADERS),
-        help="native records (CSV or JSON Lines), a LiteLLM spend logs export, an OpenTelemetry OTLP JSON export, "
-        "or Amazon Bedrock model invocation logs",
+        help="the format of the --usage files without a FORMAT: prefix: native records (CSV or JSON Lines), "
+        "a LiteLLM spend logs export, an OpenTelemetry OTLP JSON export, or Amazon Bedrock model invocation logs",
     )
     p.add_argument("--prices", required=True, type=Path, help="your price book (CSV or JSON Lines)")
 
@@ -69,7 +104,7 @@ def _shares(usage: list[Usage], prices: list[Price], by: str, shared: list[Share
 
 
 def _report(a: argparse.Namespace) -> int:
-    usage = LOADERS[a.format](a.usage)
+    usage = load_sources(a.usage, a.format)
     if a.month:
         check_month(a.month)
         usage = [u for u in usage if u.day.startswith(a.month)]
@@ -127,7 +162,7 @@ def _reconcile(a: argparse.Namespace) -> int:
     if a.month:
         check_month(a.month)
     shared = load_shared(a.shared) if a.shared else []
-    gaps = reconcile(LOADERS[a.format](a.usage), load_prices(a.prices), bill, month=a.month, shared=shared)
+    gaps = reconcile(load_sources(a.usage, a.format), load_prices(a.prices), bill, month=a.month, shared=shared)
     tolerance = Decimal(str(a.tolerance)).normalize()
     cur = gaps[0].currency if gaps else ""
     print(f"{'month':<8}  {'ledger ' + cur:>14}  {'bill ' + cur:>14}  {'gap':>10}")
