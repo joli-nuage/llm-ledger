@@ -1,9 +1,12 @@
-"""llm-ledger report | reconcile: the cost of LLM usage per team, user and application, and its gap with the bill.
+"""llm-ledger report | reconcile | budget: the cost of LLM usage per team, user, app and agent, its gap with the
+bill, and the monthly budgets.
 
     llm-ledger report --usage usage.csv --prices prices.csv --by team [--format F] [--month 2026-11] [--csv out.csv]
                       [--focus focus.csv]
     llm-ledger reconcile --usage usage.csv --prices prices.csv --bill focus_export.csv [--format F] [--service openai]
                       [--tolerance 2]
+    llm-ledger budget --usage usage.csv --prices prices.csv --budgets budgets.csv --month 2026-11 [--format F]
+                      [--shared s.csv]
 
 F: native (default), litellm, otel (OTLP JSON spans or token usage metrics), bedrock (model invocation logs).
 Repeat --usage to put several sources in one ledger, each as F:PATH (litellm:spend.json --usage bedrock:logs.jsonl).
@@ -22,6 +25,7 @@ from pathlib import Path
 
 from .adapters import load_litellm
 from .bedrock import load_bedrock
+from .budget import load_budgets, status, used_percent
 from .focus import COLUMNS, focus_rows, shared_focus_rows
 from .ledger import GROUPS, Price, Usage, aggregate, cost_of, load_prices, load_usage, price_for
 from .otel import load_otel
@@ -155,6 +159,60 @@ def _report(a: argparse.Namespace) -> int:
     return 1 if report.unpriced else 0
 
 
+def _budget(a: argparse.Namespace) -> int:
+    check_month(a.month)
+    budgets = load_budgets(a.budgets)
+    if not budgets:
+        raise ValueError(f"{a.budgets}: no budget in the file")
+    usage = [u for u in load_sources(a.usage, a.format) if u.day.startswith(a.month)]
+    prices = load_prices(a.prices)
+    currencies = {p.currency for p in prices}
+    if len(currencies) > 1:
+        raise ValueError(f"mixed currency in the price book ({', '.join(sorted(currencies))}): convert it to one first")
+    currency = next(iter(currencies), None)
+    for b in budgets:
+        if currency and b.currency != currency:
+            raise ValueError(f"the budget of {b.by} {b.name!r} is in {b.currency}, the price book in {currency}")
+    unpriced = sum(1 for u in usage if price_for(u, prices) is None)
+    shared = [s for s in load_shared(a.shared) if s.month == a.month] if a.shared else []
+    spent: dict[str, dict[str, Decimal]] = {}
+    for by in dict.fromkeys(b.by for b in budgets):
+        report = aggregate(usage, prices, by=by)
+        costs = {k: line.cost for k, line in report.rows.items()}
+        for sh in _shares(usage, prices, by, shared, currency):
+            costs[sh.group] = costs.get(sh.group, Decimal(0)) + sh.amount
+        spent[by] = {k: Decimal(money(v)) for k, v in costs.items()}  # budgets are checked to the cent
+
+    cur = currency or budgets[0].currency
+    width = max([len("group")] + [len(b.name) for b in budgets])
+    print(f"{'group':<{width}}  {'by':<8}  {'spent ' + cur:>14}  {'budget ' + cur:>14}  {'used':>10}")
+    over = False
+    for b in budgets:
+        s = spent[b.by].get(b.name, Decimal(0))
+        pct = used_percent(s, b.amount)
+        st = status(s, b.amount)
+        over = over or st == "OVER"
+        shown = f"{pct} %" if pct is not None else "-"
+        print(f"{b.name:<{width}}  {b.by:<8}  {money(s):>14}  {money(b.amount):>14}  {shown:>10}  {st}")
+    budgeted = {(b.by, b.name) for b in budgets}
+    loose = [
+        f"{by} {name} {money(cost)} {cur}"
+        for by, costs in spent.items()
+        for name, cost in sorted(costs.items(), key=lambda kv: kv[1], reverse=True)
+        if (by, name) not in budgeted and cost > 0
+    ]
+    if loose:
+        print(f"\nno budget: {', '.join(loose)}")
+    idle = [f"{b.by} {b.name}" for b in budgets if b.name not in spent[b.by]]
+    if idle:
+        print(f"no spending this month (check the name): {', '.join(idle)}")
+    if shared:
+        print(f"shared costs included, split by cost: {', '.join(s.label for s in shared)}")
+    if unpriced:
+        print(f"\nunpriced: {unpriced} records: spending is understated, add them to your price book", file=sys.stderr)
+    return 1 if over or unpriced else 0
+
+
 def _reconcile(a: argparse.Namespace) -> int:
     if a.tolerance < 0:
         raise ValueError("--tolerance must be zero or more")
@@ -182,9 +240,9 @@ def _reconcile(a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="llm-ledger", description="The cost of LLM usage per team, user and application.")
+    ap = argparse.ArgumentParser(prog="llm-ledger", description="The cost of LLM usage per team, user, app and agent.")
     sub = ap.add_subparsers(dest="command", required=True)
-    r = sub.add_parser("report", help="cost per team, user, app, model or provider")
+    r = sub.add_parser("report", help="cost per team, user, app, agent, model or provider")
     _inputs(r)
     r.add_argument("--by", default="team", choices=GROUPS)
     r.add_argument("--month", help="only this month, YYYY-MM")
@@ -208,10 +266,16 @@ def main(argv: list[str] | None = None) -> int:
         choices=["BilledCost", "EffectiveCost"],
         help="the bill column to compare (EffectiveCost with amortized commitments)",
     )
+    b = sub.add_parser("budget", help="each month's spending against your budgets, across every gateway")
+    _inputs(b)
+    b.add_argument("--budgets", required=True, type=Path, help="one budget per group: by,name,amount,currency")
+    b.add_argument("--month", required=True, help="the month to check, YYYY-MM")
+    b.add_argument("--shared", type=Path, help="shared costs to split by cost before checking (as for report)")
     a = ap.parse_args(argv)
 
+    commands = {"report": _report, "reconcile": _reconcile, "budget": _budget}
     try:
-        return _report(a) if a.command == "report" else _reconcile(a)
+        return commands[a.command](a)
     except (ValueError, KeyError, OSError) as e:
         print(f"llm-ledger: {e}", file=sys.stderr)
         return 2

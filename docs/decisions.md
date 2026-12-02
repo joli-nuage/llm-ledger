@@ -11,3 +11,5 @@
 | 2026-11-29 | Reconcile against FOCUS exports | the three clouds export their bills in FOCUS | one parser per cloud bill format |
 | 2026-11-29 | Shared costs split in proportion to each group's cost | the simplest rule finance accepts, and the one the bill already reflects | per token (models differ in price), equal shares |
 | 2026-11-30 | `--usage FORMAT:PATH`, repeated, for several sources | one ledger across gateways and clouds is the reason the tool exists; one flag keeps the command readable | one command per source, merged afterwards |
+| 2026-12-02 | The agent as a sixth dimension, and budgets in the ledger (`llm-ledger budget`) | re:Invent and Ignite moved cost and budgets to the agent and the identity, but each cloud inside its own walls; a cross-gateway budget is what none of them gives | budget enforcement in the request path (that is the gateway's job), Bedrock Gateway and AgentCore exports before their formats are documented |
+| 2026-12-02 | Budgets are checked on spending rounded to the cent | what finance reads on the bill; a tenth of a cent must not flip a team to OVER | the exact decimal, which can show 1.00 of 1.00 as OVER |

@@ -1,9 +1,9 @@
 """Amazon Bedrock model invocation logs (CloudWatch Logs or S3), as JSON or JSON Lines.
 
 Plain records, CloudWatch Logs events (the record as a JSON string in `message`) and the gzipped S3 files.
-The traffic that calls Bedrock directly, without a gateway. Team and app come from the request metadata the caller
-sets (`requestMetadata.team`, `requestMetadata.app`); without it, the team is the IAM role of the caller and the user
-its session name. Bedrock reports cache reads and writes apart from `inputTokenCount`: the ledger adds them to the
+The traffic that calls Bedrock directly, without a gateway. Team, app and agent come from the request metadata the
+caller sets (`requestMetadata.team`, `requestMetadata.app`, `requestMetadata.agent`); without it, the team is the IAM
+role of the caller and the user its session name. Bedrock reports cache reads and writes apart from `inputTokenCount`: the ledger adds them to the
 input, and prices them at the cached and cache-write rates of the price book.
 """
 
@@ -63,6 +63,7 @@ def from_bedrock(r: dict[str, Any]) -> Usage:
         user=str(meta.get("user") or session or "unknown"),
         team=str(meta.get("team") or role or "unassigned"),
         app=str(meta.get("app") or meta.get("application") or "unknown"),
+        agent=str(meta.get("agent") or "").strip() or "unknown",
         provider="bedrock",
         model=model_of(str(r.get("modelId") or "")),
         input_tokens=fresh + cache_read + cache_write,
