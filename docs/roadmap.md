@@ -18,14 +18,14 @@ The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLL
 - 0.5: FOCUS output (`report --focus`).
 - 0.6: a cache-write price in the price book; shared costs (provisioned throughput, fixed fees) split by cost (`report --shared`).
 - 0.7: several sources in one ledger (`--usage FORMAT:PATH`, repeated), and a demo from three gateways to the bill (`examples/demo/`).
-- 0.8: the agent as a dimension (`--by agent`, from OpenTelemetry GenAI, Bedrock request metadata and native records); budgets across every gateway (`llm-ledger budget`).
+- 0.8: the agent as a dimension (`--by agent`, from OpenTelemetry GenAI, Bedrock request metadata and native records); budgets across every gateway (`llm-ledger budget`); cache writes from OpenTelemetry spans.
 
 ## Next
 | What | Why |
 |---|---|
-| Tested against real, anonymized exports of each source | the formats above follow the documentation; a field renamed upstream must fail loudly, not cost zero |
+| Tested against real, anonymized exports of each source | the formats above follow the documentation; a field renamed upstream must fail loudly, not cost zero; and an instrumentation that leaves the cache out of `gen_ai.usage.input_tokens` is under-priced without an error |
 | Native bill formats beside FOCUS: AWS CUR 2.0 (IAM principals, inference profiles) and the Azure cost export | for the companies that do not export FOCUS yet; FOCUS first, because the three clouds export it |
-| Cache writes from OpenTelemetry and LiteLLM | today only native records and Bedrock logs carry them |
+| Cache reads and writes from LiteLLM spend logs | LiteLLM logs them in `metadata.usage_object`, but whether `prompt_tokens` includes them depends on the provider (OpenAI-style or Anthropic-style); reading them wrong would count tokens twice, so this waits for real anonymized logs of both shapes |
 | Bedrock Gateway and AgentCore cost exports | when their formats leave preview and are documented |
 | The agent from LiteLLM spend logs | once a stable field carries it |
 | Vertex AI request logs; Kong and Portkey exports | when someone asks |

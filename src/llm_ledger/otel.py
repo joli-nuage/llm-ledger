@@ -10,11 +10,16 @@ their latest value, so export one month at a time or use delta temporality.
 Who spent it is read from the span or data point attributes, then from the resource attributes:
 team `team.id`, `team` or `cost_center`; user `user.id` or `enduser.id`; app `app`, else `service.name`;
 agent `gen_ai.agent.name`, else `gen_ai.agent.id`.
+
+Tokens: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` and
+`gen_ai.usage.cache_creation.input_tokens`. The convention says the input count SHOULD include the cache reads and
+writes; an instrumentation that reports the provider's raw input (Anthropic's excludes the cache) is under-priced.
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -60,7 +65,7 @@ def _iso(nanos: Any, where: str) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _usage(a: dict[str, Any], timestamp: str, inp: int, out: int, cached: int = 0, requests: int = 1) -> Usage:
+def _usage(a: dict[str, Any], timestamp: str, inp: int, out: int, cached: int = 0, written: int = 0, requests: int = 1) -> Usage:
     return Usage(
         timestamp=timestamp,
         user=_first(a, USER_KEYS) or "unknown",
@@ -71,6 +76,7 @@ def _usage(a: dict[str, Any], timestamp: str, inp: int, out: int, cached: int = 
         input_tokens=inp,
         output_tokens=out,
         cached_input_tokens=cached,
+        cache_write_input_tokens=written,
         requests=requests,
         agent=_first(a, AGENT_KEYS) or "unknown",
     )
@@ -88,11 +94,26 @@ def _from_span(s: dict[str, Any], resource: dict[str, Any]) -> Usage | None:
         _iso(s.get("startTimeUnixNano"), where),
         whole(tokens_in, "input tokens", where),
         whole(tokens_out, "output tokens", where),
-        whole(a.get("gen_ai.usage.cache_read.input_tokens"), "cached input tokens", where),
+        cached=whole(a.get("gen_ai.usage.cache_read.input_tokens"), "cached input tokens", where),
+        written=whole(a.get("gen_ai.usage.cache_creation.input_tokens"), "cache-written input tokens", where),
     )
-    if u.cached_input_tokens > u.input_tokens:
-        raise ValueError(f"cached input tokens exceed input tokens in {where}")
+    # the OpenTelemetry contract: input_tokens already counts the tokens read from and written to the cache
+    if u.cached_input_tokens + u.cache_write_input_tokens > u.input_tokens:
+        raise ValueError(f"cached and cache-written input tokens exceed input tokens in {where}")
     return u
+
+
+def _merge_cache(kept: Usage, other: Usage, where: str) -> Usage:
+    """Two spans of one call (a gateway span and the SDK span): keep the first one's attribution, and the cache
+    detail of whichever reports it, so the cost does not depend on the order of the file."""
+    merged = replace(
+        kept,
+        cached_input_tokens=max(kept.cached_input_tokens, other.cached_input_tokens),
+        cache_write_input_tokens=max(kept.cache_write_input_tokens, other.cache_write_input_tokens),
+    )
+    if merged.cached_input_tokens + merged.cache_write_input_tokens > merged.input_tokens:
+        raise ValueError(f"cached and cache-written input tokens exceed input tokens in {where}")
+    return merged
 
 
 def _from_point(p: dict[str, Any], resource: dict[str, Any], metric: str, delta: bool) -> Usage | None:
@@ -129,7 +150,7 @@ def load_otel(path: Path) -> list[Usage]:
     file, only the latest point of each series counts.
     """
     spans: list[Usage] = []
-    seen_responses: set[str] = set()
+    by_response: dict[str, int] = {}  # gen_ai.response.id -> index in spans
     delta_points: list[Usage] = []
     latest: dict[str, tuple[int, dict[str, Any], dict[str, Any], str]] = {}
     kinds = set()
@@ -145,10 +166,12 @@ def load_otel(path: Path) -> list[Usage]:
                         continue
                     kinds.add("spans")
                     rid = _attrs(sp.get("attributes")).get("gen_ai.response.id")
+                    if rid and str(rid) in by_response:
+                        i = by_response[str(rid)]
+                        spans[i] = _merge_cache(spans[i], u, f"span {sp.get('name', '?')}")
+                        continue
                     if rid:
-                        if rid in seen_responses:
-                            continue
-                        seen_responses.add(str(rid))
+                        by_response[str(rid)] = len(spans)
                     spans.append(u)
         for rm in _list(doc, "resourceMetrics"):
             res_items = (rm.get("resource") or {}).get("attributes")
