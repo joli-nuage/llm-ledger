@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 
 MILLION = Decimal(1_000_000)
-GROUPS = ("team", "user", "app", "model", "provider")
+GROUPS = ("team", "user", "app", "agent", "model", "provider")
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,7 @@ class Usage:
     cached_input_tokens: int = 0  # read from the provider's prompt cache
     cache_write_input_tokens: int = 0  # written to the provider's prompt cache
     requests: int = 1  # an aggregated record (an OpenTelemetry metric point) may stand for several requests, or none
+    agent: str = "unknown"  # the AI agent that made the call, when the source says it
 
     @classmethod
     def from_record(cls, r: dict) -> Usage:
@@ -73,6 +74,7 @@ class Usage:
             output_tokens=n("output_tokens"),
             cached_input_tokens=n("cached_input_tokens"),
             cache_write_input_tokens=n("cache_write_input_tokens"),
+            agent=str(r.get("agent") or "unknown").strip() or "unknown",
         )
         if min(u.input_tokens, u.output_tokens, u.cached_input_tokens, u.cache_write_input_tokens) < 0:
             raise ValueError(f"negative token count in record at {u.timestamp}")
@@ -153,7 +155,7 @@ def aggregate(records: list[Usage], prices: list[Price], by: str = "team", month
 
 
 def _records(path: Path) -> list[dict]:
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")  # a CSV saved by Excel starts with a BOM
     if path.suffix.lower() in (".jsonl", ".ndjson"):
         return [json.loads(line) for line in text.splitlines() if line.strip()]
     return list(csv.DictReader(text.splitlines()))

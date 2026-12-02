@@ -8,7 +8,8 @@ Token usage metrics: delta points are added up; cumulative points (the OTLP defa
 their latest value, so export one month at a time or use delta temporality.
 
 Who spent it is read from the span or data point attributes, then from the resource attributes:
-team `team.id`, `team` or `cost_center`; user `user.id` or `enduser.id`; app `app`, else `service.name`.
+team `team.id`, `team` or `cost_center`; user `user.id` or `enduser.id`; app `app`, else `service.name`;
+agent `gen_ai.agent.name`, else `gen_ai.agent.id`.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from .ledger import Usage
 TEAM_KEYS = ("team.id", "team", "cost_center")
 USER_KEYS = ("user.id", "enduser.id")
 APP_KEYS = ("app", "service.name")
+AGENT_KEYS = ("gen_ai.agent.name", "gen_ai.agent.id")
 TOKEN_METRICS = ("gen_ai.client.token.usage",)
 
 
@@ -70,6 +72,7 @@ def _usage(a: dict[str, Any], timestamp: str, inp: int, out: int, cached: int = 
         output_tokens=out,
         cached_input_tokens=cached,
         requests=requests,
+        agent=_first(a, AGENT_KEYS) or "unknown",
     )
 
 

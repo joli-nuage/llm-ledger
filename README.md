@@ -1,6 +1,6 @@
 # LLM Ledger
 
-**Who spent what on LLMs, per team, user and application, priced with your own contracts.**
+**Who spent what on LLMs, per team, user, application and agent, priced with your own contracts.**
 
 Provider invoices are per account. Your CFO wants the bill per team. LLM Ledger takes the usage records of your LLM gateways (LiteLLM, OpenTelemetry from Azure AI Gateway or API Management, Amazon Bedrock logs) and your own price book, and gives each team its share: showback or chargeback, reconciled to the cent.
 
@@ -14,7 +14,9 @@ total                                                    1.46
 
 ## Why another tool?
 
-Gateways and clouds already attribute their own traffic. LLM Ledger does one thing: one ledger across all of them, at your contract prices, reconciled with the invoice.
+Gateways and clouds now attribute their own traffic, and only their own. Azure AI Gateway reports tokens per user, team, app and agent for what goes through it. Amazon Bedrock Gateway (limited preview, December 2026) adds budgets per user and group for Bedrock. AgentCore estimates the cost of each agent it runs (preview, US regions). A company with LiteLLM for one team, Azure for another and Bedrock direct for a third gets three partial views, at list prices.
+
+LLM Ledger does one thing: one ledger across all of them, at your contract prices, reconciled with the invoice, with one budget per team or agent.
 
 - **Your prices, not list prices.** Enterprise prices are negotiated; the price book is a CSV you own, versioned by `valid_from` date.
 - **Nothing silently costs zero.** A model missing from the price book is reported as unpriced, and the command exits with code 1.
@@ -60,6 +62,7 @@ One line per request, CSV or JSON Lines:
 |---|---|
 | `timestamp` | ISO 8601 |
 | `user`, `team`, `app` | who and what to charge |
+| `agent` | the AI agent that made the call (optional; `unknown` without it) |
 | `provider`, `model` | as written in your price book |
 | `input_tokens` | all input tokens, cached and cache-written ones included |
 | `cached_input_tokens` | the part of the input read from the provider's prompt cache (optional) |
@@ -81,6 +84,7 @@ $ llm-ledger report --format litellm --usage spend_logs.json --prices prices.csv
 - Provider-side cached input tokens are not read yet: they count as 0.
 - Daily summaries (the default of `/spend/logs`) carry no per-request tokens and are rejected.
 - LiteLLM's own `spend` is ignored: every record is priced with your price book.
+- The agent is not read from LiteLLM yet: it is `unknown`.
 
 ## From OpenTelemetry: Azure AI Gateway, API Management, Langfuse
 
@@ -92,7 +96,7 @@ $ llm-ledger report --format otel --usage otel.jsonl --prices prices.csv --by te
 
 - `provider`: `gen_ai.provider.name` (or the older `gen_ai.system`); `model`: `gen_ai.request.model`, else `gen_ai.response.model`.
 - Tokens: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`.
-- `team`: the `team.id`, `team` or `cost_center` attribute; `user`: `user.id` or `enduser.id`; `app`: `app`, else the resource's `service.name`. Add them in your gateway policy or as resource attributes.
+- `team`: the `team.id`, `team` or `cost_center` attribute; `user`: `user.id` or `enduser.id`; `app`: `app`, else the resource's `service.name`; `agent`: `gen_ai.agent.name`, else `gen_ai.agent.id`. Add them in your gateway policy or as resource attributes.
 - Spans: a span with the same `gen_ai.response.id` as another counts once (a gateway span and the SDK span of one call). Without that id, export the spans of one layer only.
 - Metrics: delta points add up, dated by the start of their interval; cumulative points (the OTLP default) count once per series across the whole file, at their latest value. Export one month at a time, or use delta temporality. Metrics carry no cached tokens: all input is priced at the input rate.
 - A file holds spans or metrics, not both: they describe the same calls.
@@ -105,9 +109,49 @@ For the traffic that calls Bedrock without a gateway. Turn on model invocation l
 $ llm-ledger report --format bedrock --usage invocations.jsonl --prices prices.csv --by team
 ```
 
-- `team`, `user`, `app`: the `requestMetadata` the caller sets (`team`, `user`, `app`); else the IAM role and the session name of `identity.arn`.
+- `team`, `user`, `app`, `agent`: the `requestMetadata` the caller sets (`team`, `user`, `app`, `agent`); else the IAM role and the session name of `identity.arn`, and `unknown` for the agent.
 - `provider` is `bedrock`; `model` is the `modelId`. An inference profile ARN keeps its last segment (`eu.anthropic.claude-x`, or the id of an application inference profile): write that id in your price book.
 - Cache reads and writes are added to the input, and priced at the cached and cache-write rates of your price book.
+
+## Per agent
+
+`--by agent` gives the cost of each AI agent, whichever gateway or cloud it called: the agent is read from the OpenTelemetry GenAI attributes, the Bedrock request metadata or the native `agent` field.
+
+```
+$ llm-ledger report --usage otel:agents.jsonl --usage bedrock:invocations.jsonl --prices prices.csv --by agent
+```
+
+## Budgets across every gateway
+
+Each gateway can cap its own traffic. A team that uses two of them has two half-budgets and no total. Give the ledger one budget per team, user, app or agent:
+
+```
+by,name,amount,currency
+team,search,100,EUR
+team,support,25,EUR
+agent,triage,300,EUR
+```
+
+```console
+$ llm-ledger budget \
+    --usage litellm:examples/demo/litellm-spend-logs.json \
+    --usage otel:examples/demo/azure-ai-gateway-metrics.jsonl \
+    --usage bedrock:examples/demo/bedrock-invocations.jsonl \
+    --prices examples/demo/prices.csv --shared examples/demo/shared.csv \
+    --budgets examples/demo/budgets.csv --month 2026-11
+group    by             spent EUR      budget EUR        used
+search   team               96.62          100.00     96.62 %  near
+support  team               28.18           25.00    112.72 %  OVER
+risk     team               10.80           30.00     36.00 %  ok
+
+no budget: team legal 2.70 EUR
+shared costs included, split by cost: Provisioned throughput gpt-x
+```
+
+- `near` from 80 % of the budget; `OVER` beyond it, and the command exits with 1: run it in CI or a nightly job to alert.
+- Spending is rounded to the cent before the check. Only the dimensions named in the file are checked.
+- Spending without a budget is listed, never hidden, and a budget with no spending that month is flagged (a misspelt name). Unpriced records also exit with 1: the spending would be understated.
+- Shared costs (`--shared`) are split before the check, as in the report.
 
 ## Reconcile with the bill
 

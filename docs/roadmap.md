@@ -1,10 +1,11 @@
 # Roadmap
 
-Reviewed on 2026-11-29 against what already exists.
+Reviewed on 2026-11-29 against what already exists; updated on 2026-12-02 after AWS re:Invent.
 
 ## What already exists, and the gap
 - **Gateways attribute their own traffic.** LiteLLM tracks spend by key, user, team and tag. Langfuse, Bifrost, Portkey and Kong do the same for the traffic they proxy. Azure AI Gateway (GA, November 2026) emits OpenTelemetry token metrics, and API Management has `llm-emit-token-metric`.
 - **Clouds attribute their own bill.** Amazon Bedrock attributes cost through application inference profiles, projects and, since April 2026, IAM principals in CUR 2.0. Azure Cost Management and FOCUS exports carry tokens as consumed quantities.
+- **December 2026, re:Invent.** Amazon Bedrock Gateway (limited preview) gives model access by identity (IAM, Okta, Entra ID) with budgets per user and group, and costs by model, provider, token type and identity, for Bedrock. AgentCore estimates costs per agent and session (preview, US regions). Each cloud now budgets its own door.
 - **Small CLIs price logs at list prices.** tokencost and llm-usage-report are examples, and they mostly target one provider's response logs.
 
 The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLLM for one team, Azure AI Gateway for another, Bedrock direct for a third) gets **one ledger**, priced at **its contract rates**, and **reconciled with the invoice**. It is not a gateway, a proxy, a tracer or a dashboard.
@@ -17,6 +18,7 @@ The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLL
 - 0.5: FOCUS output (`report --focus`).
 - 0.6: a cache-write price in the price book; shared costs (provisioned throughput, fixed fees) split by cost (`report --shared`).
 - 0.7: several sources in one ledger (`--usage FORMAT:PATH`, repeated), and a demo from three gateways to the bill (`examples/demo/`).
+- 0.8: the agent as a dimension (`--by agent`, from OpenTelemetry GenAI, Bedrock request metadata and native records); budgets across every gateway (`llm-ledger budget`).
 
 ## Next
 | What | Why |
@@ -24,6 +26,8 @@ The gap LLM Ledger fills: a company with **several gateways and clouds** (LiteLL
 | Tested against real, anonymized exports of each source | the formats above follow the documentation; a field renamed upstream must fail loudly, not cost zero |
 | Native bill formats beside FOCUS: AWS CUR 2.0 (IAM principals, inference profiles) and the Azure cost export | for the companies that do not export FOCUS yet; FOCUS first, because the three clouds export it |
 | Cache writes from OpenTelemetry and LiteLLM | today only native records and Bedrock logs carry them |
+| Bedrock Gateway and AgentCore cost exports | when their formats leave preview and are documented |
+| The agent from LiteLLM spend logs | once a stable field carries it |
 | Vertex AI request logs; Kong and Portkey exports | when someone asks |
 | A PyPI release | `pip install llm-ledger` |
 
