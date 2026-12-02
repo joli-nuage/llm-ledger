@@ -16,7 +16,7 @@
 7. Given the ledger and the provider bill as a FOCUS export, when I run `llm-ledger reconcile`, then I get the gap per month in percent, and exit code 1 beyond the tolerance.
 8. Given `report --focus`, then finance gets one allocation row per month, team, provider and model, in FOCUS columns.
 9. Given shared costs for a month (provisioned throughput, fixed fees), when I run `report --shared`, then each is split between the groups in proportion to their cost that month, on its provider if named, rounded to the cent and adding up to the amount, and a cost no usage can carry is refused; `reconcile --shared` adds them to the ledger.
-10. Given a price for cache writes, cache-written input tokens (native records and Bedrock logs) are priced at it; without it, at the input price.
+10. Given a price for cache writes, cache-written input tokens (native records, Bedrock logs and OpenTelemetry spans) are priced at it; without it, at the input price.
 11. Given several sources (`--usage litellm:a.json --usage otel:b.jsonl --usage bedrock:c.jsonl`), when I run the report or the reconciliation, then they make one ledger.
 12. Given records that name their agent (native `agent`, OpenTelemetry `gen_ai.agent.name` or `gen_ai.agent.id`, Bedrock `requestMetadata.agent`), when I run `report --by agent`, then I get the cost of each agent across all sources; a record without an agent counts as `unknown`.
 13. Given a budget file (`by,name,amount,currency`) and a month, when I run `llm-ledger budget`, then each budget shows its spending, shared costs included and rounded to the cent, in percent and as `ok`, `near` (80 % or more) or `OVER` (beyond the budget); the command exits with 1 if a budget is over or a record is unpriced, and lists the spending that has no budget; a budget in another currency is refused.
@@ -26,5 +26,5 @@
 - No bundled vendor prices: prices are contractual; the price book is yours.
 
 ## Open questions
-- Provider-side cached input tokens from LiteLLM: not read yet; check whether recent exports carry them in the usage object of the metadata.
+- Provider-side cache reads and writes from LiteLLM: not read yet. Exports carry them in `metadata.usage_object`, but whether `prompt_tokens` includes them depends on the provider shape; settle it on real anonymized logs.
 - Allocation of shared costs (provisioned throughput, reserved capacity) between teams.

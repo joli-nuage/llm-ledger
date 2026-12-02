@@ -95,9 +95,9 @@ $ llm-ledger report --format otel --usage otel.jsonl --prices prices.csv --by te
 ```
 
 - `provider`: `gen_ai.provider.name` (or the older `gen_ai.system`); `model`: `gen_ai.request.model`, else `gen_ai.response.model`.
-- Tokens: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`.
+- Tokens: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_creation.input_tokens`. The convention says the input count SHOULD include the tokens read from and written to the cache, and the ledger reads it that way: an instrumentation that reports the provider's raw input (Anthropic's excludes the cache) is under-priced. A span whose cache counts exceed its input fails loudly.
 - `team`: the `team.id`, `team` or `cost_center` attribute; `user`: `user.id` or `enduser.id`; `app`: `app`, else the resource's `service.name`; `agent`: `gen_ai.agent.name`, else `gen_ai.agent.id`. Add them in your gateway policy or as resource attributes.
-- Spans: a span with the same `gen_ai.response.id` as another counts once (a gateway span and the SDK span of one call). Without that id, export the spans of one layer only.
+- Spans: a span with the same `gen_ai.response.id` as another counts once (a gateway span and the SDK span of one call): the first one's team, user, app and agent, with the cache detail of whichever reports it, so the cost does not depend on the order of the file. Without that id, export the spans of one layer only.
 - Metrics: delta points add up, dated by the start of their interval; cumulative points (the OTLP default) count once per series across the whole file, at their latest value. Export one month at a time, or use delta temporality. Metrics carry no cached tokens: all input is priced at the input rate.
 - A file holds spans or metrics, not both: they describe the same calls.
 
